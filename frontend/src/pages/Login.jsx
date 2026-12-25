@@ -53,16 +53,6 @@ const Login = () => {
     setError('');
   };
 
-  const handleQuickFill = () => {
-    setError('');
-    setMode('signin');
-    if (role === 'admin') {
-      setForm({ fullName: '', username: 'admin1', phoneNumber: '', password: 'pass123' });
-    } else {
-      setForm({ fullName: '', username: 'user1', phoneNumber: '', password: 'pass123' });
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -372,7 +362,7 @@ const Login = () => {
                   disabled={submitting}
                   value={form.username}
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
-                  placeholder={role === 'admin' ? 'admin1' : 'user1'}
+                  placeholder={role === 'admin' ? 'Enter admin username' : 'Enter your username'}
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 outline-none transition"
                 />
               </div>
@@ -435,18 +425,29 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Quick Fill Demo Account */}
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={handleQuickFill}
-              className="w-full py-2.5 px-3 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/70 text-indigo-700 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Sparkles size={13} />
-              {role === 'admin'
-                ? 'Fill Demo Admin (admin1 / pass123)'
-                : 'Fill Demo Organizer (user1 / pass123)'}
-            </button>
+          {/* Footer Helper */}
+          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
+            {role === 'admin' ? (
+              <p className="text-xs font-medium text-slate-400">
+                Administrator credentials are configured via server environment variables.
+              </p>
+            ) : mode === 'signin' ? (
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('register')}
+                className="text-xs font-bold text-indigo-600 hover:text-indigo-700 transition cursor-pointer"
+              >
+                New here? Create an organizer account
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('signin')}
+                className="text-xs font-bold text-indigo-600 hover:text-indigo-700 transition cursor-pointer"
+              >
+                Already have an account? Sign in
+              </button>
+            )}
           </div>
         </motion.div>
 
