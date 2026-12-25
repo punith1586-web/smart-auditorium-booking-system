@@ -4,7 +4,7 @@ A modern full-stack auditorium reservation platform featuring a role-based login
 
 ## Features
 
-- **Role-Based Login & Registration Portal**: Separate **Organizer** (`Sign In` / `Create Account`) and **Administrator** authentication flows with hashed passwords (`werkzeug.security`), Bearer token sessions stored in SQLite, protected routes, and one-click demo credential autofill.
+- **Role-Based Login & Registration Portal**: Separate **Organizer** (`Sign In` / `Create Account`) and **Administrator** authentication flows with hashed passwords (`werkzeug.security`), Bearer token sessions stored in SQLite, protected routes, and environment-configured admin access.
 - **Interactive Monthly Calendar**: Animated month switcher, live availability dots (approved, pending, full), `Today` jump button, timezone-safe local date handling, and a real-time day capacity meter.
 - **Time Slot Booking Flow**: Organized Morning / Afternoon / Evening slot cards with status filter chips, past-date protection, auto-prefilled organizer contact details, and animated modal transitions.
 - **Executive Admin Dashboard**: KPI summary cards, animated SVG **Status Distribution Donut Chart**, **7-Day Utilization Forecast Bar Chart**, searchable/filterable booking requests table, approve/reject actions, and a dedicated **Override Cancellation Modal** with reason tracking.
@@ -64,7 +64,8 @@ smart-auditorium-booking-system/
 ```bash
 cd backend
 pip install -r requirements.txt
-# Optional: copy .env.example to .env and add your Twilio credentials
+cp .env.example .env
+# Edit .env to set ADMIN_USERNAME, ADMIN_PASSWORD (and optional Twilio keys)
 python app.py
 ```
 
@@ -80,14 +81,12 @@ npm run dev
 
 Open `http://localhost:5173/` in your browser. Unauthenticated visitors are automatically routed to `/login`.
 
-## Demo Credentials
+## Authentication & Security Setup
 
-| Role | Username | Password |
-| --- | --- | --- |
-| **Organizer** | `user1` | `pass123` |
-| **Administrator** | `admin1` | `pass123` |
-
-You can also register a new organizer account directly from the **Create Account** tab on `/login`.
+- No real passwords, tokens, or API keys are committed to this repository.
+- **Administrator login:** Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in your local `backend/.env` file (which is ignored by `.gitignore`). Admin checks use constant-time comparison (`secrets.compare_digest`).
+- **Organizer accounts:** Register directly from `/login` → **Create Account**. Passwords are stored hashed using `werkzeug.security`.
+- **Sessions:** Authenticated requests use random Bearer tokens stored in SQLite.
 
 ## API Reference
 
@@ -108,8 +107,10 @@ You can also register a new organizer account directly from the **Create Account
 ## Environment Variables (`backend/.env`)
 
 ```env
+ADMIN_USERNAME=your_admin_username
+ADMIN_PASSWORD=your_strong_admin_password
 TWILIO_ACCOUNT_SID=your_twilio_account_sid
 TWILIO_AUTH_TOKEN=your_twilio_auth_token
-TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+TWILIO_WHATSAPP_FROM=whatsapp:+10000000000
 PORT=5000
 ```
