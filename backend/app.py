@@ -18,11 +18,12 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 
 # --- Configuration ---
 DATABASE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bookings.db')
-ADMIN_PASSWORDS = {'admin1': 'pass123', 'admin2': 'pass456'}
+ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', '').strip().lower()
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', '')
 
 TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID', '')
 TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN', '')
-TWILIO_WHATSAPP_FROM = os.getenv('TWILIO_WHATSAPP_FROM', 'whatsapp:+14155238886')
+TWILIO_WHATSAPP_FROM = os.getenv('TWILIO_WHATSAPP_FROM', '')
 
 
 # --- Database Setup ---
@@ -79,14 +80,6 @@ def create_database_schema():
         )
     ''')
 
-    # Seed a default demo organizer account if missing
-    demo_user = conn.execute('SELECT id FROM users WHERE username = ?', ('user1',)).fetchone()
-    if demo_user is None:
-        conn.execute(
-            'INSERT INTO users (full_name, username, phone_number, password_hash, role) VALUES (?, ?, ?, ?, ?)',
-            ('Alex Morgan', 'user1', '+91 98765 43210', generate_password_hash('pass123'), 'user')
-        )
-
     conn.commit()
     conn.close()
 
@@ -118,13 +111,25 @@ def get_session_from_request():
     return dict(session) if session else None
 
 
+def is_admin_configured():
+    return bool(ADMIN_USERNAME and ADMIN_PASSWORD)
+
+
+def verify_admin_credentials(username, password):
+    if not is_admin_configured():
+        return False
+    u = (username or '').strip().lower()
+    p = password or ''
+    return secrets.compare_digest(u, ADMIN_USERNAME) and secrets.compare_digest(p, ADMIN_PASSWORD)
+
+
 def is_admin_authorized(data):
     session = get_session_from_request()
     if session and session.get('role') == 'admin':
         return True
     admin_user = data.get('adminUser')
     admin_pass = data.get('adminPass')
-    return bool(admin_user and admin_user in ADMIN_PASSWORDS and ADMIN_PASSWORDS[admin_user] == admin_pass)
+    return verify_admin_credentials(admin_user, admin_pass)
 
 
 # --- WhatsApp Notification Helper ---
@@ -244,7 +249,7 @@ def auth_register():
             return jsonify({'error': 'Full name, username, and password are required.'}), 400
         if len(password) < 6:
             return jsonify({'error': 'Password must be at least 6 characters.'}), 400
-        if username in ADMIN_PASSWORDS:
+        if ADMIN_USERNAME and username == ADMIN_USERNAME:
             return jsonify({'error': 'That username is reserved. Please choose another.'}), 409
 
         conn = get_db_connection()
@@ -288,8 +293,13 @@ def auth_login():
 
         conn = get_db_connection()
 
-        if role_hint == 'admin' or (not role_hint and username in ADMIN_PASSWORDS):
-            if username in ADMIN_PASSWORDS and ADMIN_PASSWORDS[username] == password:
+        if role_hint == 'admin' or (not role_hint and ADMIN_USERNAME and username == ADMIN_USERNAME):
+            if not is_admin_configured():
+                conn.close()
+                return jsonify({
+                    'error': 'Admin credentials are not configured on the server. Set ADMIN_USERNAME and ADMIN_PASSWORD in backend/.env.'
+                }), 503
+            if verify_admin_credentials(username, password):
                 full_name = f"Admin ({username})"
                 token = create_session(conn, username, full_name, '', 'admin')
                 conn.commit()
@@ -363,7 +373,12 @@ def admin_login():
         admin_user = data.get('adminUser')
         admin_pass = data.get('adminPass')
 
-        if admin_user not in ADMIN_PASSWORDS or ADMIN_PASSWORDS[admin_user] != admin_pass:
+        if not is_admin_configured():
+            return jsonify({
+                'error': 'Admin credentials are not configured on the server. Set ADMIN_USERNAME and ADMIN_PASSWORD in backend/.env.'
+            }), 503
+
+        if not verify_admin_credentials(admin_user, admin_pass):
             return jsonify({'error': 'Invalid admin credentials.'}), 401
 
         return jsonify({'message': 'Login successful', 'adminUser': admin_user}), 200
